@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tungi Poyga — Avto O'yin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+      box-shadow: 0 10px 28px rgba(239, 68, 68, 0.4), inset 0 1px 0 rgba(255,255,255,0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px rgba(239, 68, 68, 0.55), inset 0 1px 0 rgba(255,255,255,0.45);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .ctrl-btn {
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(8px);
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(56, 189, 248, 0.3);
+      border-color: rgba(56, 189, 248, 0.85);
+      transform: scale(0.93);
+    }
+
+    .nitro-btn {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.8), rgba(99, 102, 241, 0.85));
+      border: 1px solid rgba(125, 211, 252, 0.7);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+    }
+
+    .nitro-btn:active, .nitro-btn.active {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      box-shadow: 0 0 34px rgba(56, 189, 248, 0.85);
+      transform: scale(0.93);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Sound Toggle Button (Always accessible) -->
+  <button id="muteBtn" aria-label="Ovozni yoqish/o'chirish"
+    class="fixed top-3 right-3 z-40 glass-panel rounded-full p-2.5 sm:p-3 text-slate-200 hover:text-white hover:border-amber-400/60 transition active:scale-95">
+    <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+    </svg>
+    <svg id="soundOffIcon" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+      <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+    </svg>
+  </button>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden fixed inset-x-0 top-0 z-20 pointer-events-none p-2.5 sm:p-4">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-start justify-between gap-2 pr-12">
+      <!-- Score & Best -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Ball</div>
+          <div id="hudScore" class="font-display text-lg sm:text-2xl font-bold text-amber-400 leading-tight">0</div>
+        </div>
+        <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Rekord</div>
+          <div id="hudBest" class="font-display text-lg sm:text-2xl font-bold text-emerald-400 leading-tight">0</div>
+        </div>
+      </div>
+
+      <!-- Speed & Bars -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 text-right">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Tezlik</div>
+          <div class="font-display text-lg sm:text-2xl font-bold text-sky-400 leading-tight">
+            <span id="hudSpeed">0</span> <span class="text-[10px] sm:text-xs font-sans font-semibold text-slate-300">km/soat</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nitro & Fuel Bars -->
+    <div class="max-w-4xl mx-auto mt-2 flex items-center gap-2 sm:gap-4 pr-12">
+      <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 flex-1 max-w-[200px]">
+        <span class="text-[11px] font-bold text-sky-300 tracking-wide">NITRO</span>
+        <div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80">
+          <div id="nitroBar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 flex-1 max-w-[200px]">
+        <span class="text-[11px] font-bold text-amber-300 tracking-wide">YONILG'I</span>
+        <div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80">
+          <div id="fuelBar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile / On-Screen Touch Controls -->
+  <div id="touchControls" class="hidden fixed inset-x-0 bottom-0 z-20 p-3 sm:p-5 flex items-end justify-between pointer-events-none">
+    <!-- Left / Right Steering -->
+    <div class="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+      <button id="btnLeft" class="ctrl-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white shadow-lg">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+      </button>
+      <button id="btnRight" class="ctrl-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white shadow-lg">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Nitro / Brake / Gas -->
+    <div class="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+      <button id="btnBrake" class="ctrl-btn w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-rose-300 shadow-lg text-xs font-bold">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <button id="btnNitro" class="nitro-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center text-white font-display font-bold text-xs tracking-wider shadow-xl">
+        <svg class="w-6 h-6 mb-0.5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+        </svg>
+        <span>NITRO</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center relative overflow-hidden">
+      <div class="absolute -top-20 -right-20 w-48 h-48 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-20 -left-20 w-48 h-48 bg-sky-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold tracking-wider uppercase mb-3">
+        ⚡ Tungi Trassa
+      </div>
+
+      <h1 class="font-display text-4xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 mb-2 animate-float">
+        TUNGI POYGA
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base mb-5">
+        Mashinalardan qoching, tanga va yonilg'i yig'ing, <span class="text-sky-300 font-semibold">Nitro</span> bilan rekord o'rnating!
+      </p>
+
+      <div class="flex items-center justify-center gap-3 mb-6">
+        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl px-5 py-2.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Eng yuqori rekord</div>
+          <div id="startBestScore" class="font-display text-2xl font-bold text-emerald-400">0</div>
+        </div>
+      </div>
+
+      <button id="startBtn" class="btn-primary w-full py-3.5 sm:py-4 rounded-2xl font-display font-bold text-lg sm:text-xl tracking-wide text-white uppercase mb-5">
+        Boshlash
+      </button>
+
+      <!-- Controls Hint -->
+      <div class="grid grid-cols-3 gap-2 text-[11px] text-slate-400 bg-slate-900/50 rounded-2xl p-3 border border-slate-800">
+        <div>
+          <div class="text-slate-200 font-semibold mb-0.5">← → / A D</div>
+          <div>Burilish</div>
+        </div>
+        <div>
+          <div class="text-slate-200 font-semibold mb-0.5">↑ ↓ / W S</div>
+          <div>Gaz / Tormoz</div>
+        </div>
+        <div>
+          <div class="text-sky-300 font-semibold mb-0.5">Probel / Shift</div>
+          <div>Nitro</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen Overlay -->
+  <div id="gameOverScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center relative overflow-hidden">
+      <div class="absolute -top-20 -left-20 w-48 h-48 bg-rose-500/25 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div id="newRecordBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3">
+        🏆 Yangi rekord!
+      </div>
+
+      <h2 class="font-display text-3xl sm:text-4xl font-black text-rose-400 mb-1">
+        O'yin tugadi!
+      </h2>
+      <p id="gameOverReason" class="text-slate-300 text-sm mb-6">
+        To'qnashuv yuz berdi.
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Yakuniy ball</div>
+          <div id="finalScore" class="font-display text-2xl sm:text-3xl font-bold text-amber-400">0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Rekord</div>
+          <div id="finalBestScore" class="font-display text-2xl sm:text-3xl font-bold text-emerald-400">0</div>
+        </div>
+      </div>
+
+      <button id="restartBtn" class="btn-primary w-full py-3.5 sm:py-4 rounded-2xl font-display font-bold text-lg sm:text-xl tracking-wide text-white uppercase">
+        Qayta o'ynash
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. WEB AUDIO API SOUND ENGINE (No external audio files)
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.engineOsc = null;
+          this.engineGain = null;
+          this.nitroOsc = null;
+          this.nitroGain = null;
+        }
+
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+
+          // Continuous subtle engine hum
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 55;
+
+          const engineFilter = this.ctx.createBiquadFilter();
+          engineFilter.type = 'lowpass';
+          engineFilter.frequency.value = 220;
+
+          this.engineGain = this.ctx.createGain();
+          this.engineGain.gain.value = 0;
+
+          this.engineOsc.connect(engineFilter);
+          engineFilter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+
+          // Nitro jet whoosh oscillator
+          this.nitroOsc = this.ctx.createOscillator();
+          this.nitroOsc.type = 'triangle';
+          this.nitroOsc.frequency.value = 140;
+          this.nitroGain = this.ctx.createGain();
+          this.nitroGain.gain.value = 0;
+          this.nitroOsc.connect(this.nitroGain);
+          this.nitroGain.connect(this.ctx.destination);
+          this.nitroOsc.start();
+        }
+
+        setMuted(muted) {
+          this.muted = muted;
+          if (muted && this.engineGain && this.nitroGain) {
+            this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+            this.nitroGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+          }
+        }
+
+        updateEngine(speedRatio, isPlaying, isNitro) {
+          if (!this.ctx || !this.engineGain || !this.engineOsc) return;
+          const now = this.ctx.currentTime;
+          if (this.muted || !isPlaying) {
+            this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+            this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
+            return;
+          }
+          const freq = 48 + speedRatio * 105 + (isNitro ? 45 : 0);
+          this.engineOsc.frequency.setTargetAtTime(freq, now, 0.06);
+          this.engineGain.gain.setTargetAtTime(0.035 + speedRatio * 0.03, now, 0.08);
+
+          this.nitroOsc.frequency.setTargetAtTime(isNitro ? 210 + speedRatio * 90 : 120, now, 0.05);
+          this.nitroGain.gain.setTargetAtTime(isNitro ? 0.05 : 0, now, 0.06);
+        }
+
+        playCoin() {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.09);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        }
+
+        playFuel() {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          [523, 659, 784].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+            gain.gain.setValueAtTime(0.09, now + idx * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.055);
+            osc.stop(now + idx * 0.055 + 0.16);
+          });
+        }
+
+        playCrash() {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          // Noise burst for metallic crash
+          const bufferSize = this.ctx.sampleRate * 0.35;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(900, now);
+          filter.frequency.exponentialRampToValueAtTime(120, now + 0.35);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ============================================================
+      // 2. DOM ELEMENTS & STATE
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const startScreen = document.getElementById('startScreen');
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const hud = document.getElementById('hud');
+      const touchControls = document.getElementById('touchControls');
+
+      const startBtn = document.getElementById('startBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+
+      const hudScore = document.getElementById('hudScore');
+      const hudBest = document.getElementById('hudBest');
+      const hudSpeed = document.getElementById('hudSpeed');
+      const nitroBar = document.getElementById('nitroBar');
+      const fuelBar = document.getElementById('fuelBar');
+      const startBestScore = document.getElementById('startBestScore');
+      const finalScore = document.getElementById('finalScore');
+      const finalBestScore = document.getElementById('finalBestScore');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const gameOverReason = document.getElementById('gameOverReason');
+
+      const STORAGE_KEY = 'tungi_poyga_best_v1';
+      let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      startBestScore.textContent = bestScore;
+      hudBest.textContent = bestScore;
+
+      // Responsive dimensions
+      let W = 0;
+      let H = 0;
+      let dpr = 1;
+      const LANE_COUNT = 4;
+      let roadX = 0;
+      let roadW = 0;
+      let laneW = 0;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        roadW = Math.min(W * 0.72, 460);
+        if (W < 500) roadW = Math.min(W * 0.86, 360);
+        roadX = (W - roadW) / 2;
+        laneW = roadW / LANE_COUNT;
+
+        // Keep player inside road after resize
+        if (player) {
+          player.x = Math.max(roadX + player.w / 2 + 8, Math.min(roadX + roadW - player.w / 2 - 8, player.x));
+          player.y = Math.min(player.y, H - player.h - 24);
+        }
+      }
+
+      // Game State
+      let state = 'menu'; // 'menu' | 'playing' | 'gameover'
+      let score = 0;
+      let distance = 0;
+      let roadOffset = 0;
+      let baseSpeed = 320;
+      let speed = 320;
+      let shakeTime = 0;
+      let shakeIntensity = 0;
+      let spawnTimer = 0;
+      let coinTimer = 0;
+      let fuelTimer = 0;
+      let lastTime = 0;
+
+      // Input state
+      const keys = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        nitro: false
+      };
+
+      const player = {
+        x: 0,
+        y: 0,
+        w: 44,
+        h: 82,
+        vx: 0,
+        tilt: 0,
+        nitro: 100,
+        fuel: 100,
+        isNitro: false
+      };
+
+      let enemies = [];
+      let collectibles = [];
+      let particles = [];
+      let scenery = [];
+      let speedLines = [];
+
+      const ENEMY_PALETTES = [
+        { body: '#3b82f6', roof: '#1d4ed8', accent: '#93c5fd' }, // Blue
+        { body: '#a855f7', roof: '#7e22ce', accent: '#d8b4fe' }, // Purple
+        { body: '#10b981', roof: '#047857', accent: '#6ee7b7' }, // Emerald
+        { body: '#f59e0b', roof: '#b45309', accent: '#fde68a' }, // Amber
+        { body: '#ec4899', roof: '#be185d', accent: '#f9a8d4' }, // Pink
+        { body: '#64748b', roof: '#334155', accent: '#cbd5e1' }  // Silver
+      ];
+
+      function initScenery() {
+        scenery = [];
+        for (let y = -100; y < H + 150; y += 90) {
+          scenery.push({
+            side: 'left',
+            y,
+            type: Math.random() < 0.35 ? 'lamp' : 'tree',
+            offset: 28 + Math.random() * 48,
+            size: 16 + Math.random() * 14
+          });
+          scenery.push({
+            side: 'right',
+            y,
+            type: Math.random() < 0.35 ? 'lamp' : 'tree',
+            offset: 28 + Math.random() * 48,
+            size: 16 + Math.random() * 14
+          });
+        }
+      }
+
+      function initSpeedLines() {
+        speedLines = [];
+        for (let i = 0; i < 24; i++) {
+          speedLines.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            len: 40 + Math.random() * 90,
+            alpha: 0.12 + Math.random() * 0.25
+          });
+        }
+      }
+
+      function resetGame() {
+        score = 0;
+        distance = 0;
+        baseSpeed = 330;
+        speed = 330;
+        shakeTime = 0;
+        spawnTimer = 0.6;
+        coinTimer = 0.9;
+        fuelTimer = 6.5;
+
+        player.w = Math.max(36, Math.min(46, laneW * 0.56));
+        player.h = player.w * 1.86;
+        player.x = roadX + laneW * 1.5;
+        player.y = H - player.h - (W < 640 ? 110 : 52);
+        player.vx = 0;
+        player.tilt = 0;
+        player.nitro = 100;
+        player.fuel = 100;
+        player.isNitro = false;
+
+        enemies = [];
+        collectibles = [];
+        particles = [];
+        initScenery();
+        initSpeedLines();
+        updateHUD();
+      }
+
+      function startGame() {
+        sound.init();
+        resetGame();
+        state = 'playing';
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+        touchControls.classList.remove('hidden');
+      }
+
+      function endGame(reasonText) {
+        state = 'gameover';
+        sound.playCrash();
+        shakeTime = 0.45;
+        shakeIntensity = 12;
+
+        // Explosion particles
+        for (let i = 0; i < 36; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 260;
+          particles.push({
+            x: player.x,
+            y: player.y + player.h / 2,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            size: 3 + Math.random() * 6,
+            life: 0.45 + Math.random() * 0.45,
+            maxLife: 0.9,
+            color: ['#ef4444', '#f59e0b', '#fef08a', '#94a3b8'][Math.floor(Math.random() * 4)]
+          });
+        }
+
+        const intScore = Math.floor(score);
+        let isNewRecord = false;
+        if (intScore > bestScore) {
+          bestScore = intScore;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+          isNewRecord = true;
+        }
+
+        finalScore.textContent = intScore;
+        finalBestScore.textContent = bestScore;
+        hudBest.textContent = bestScore;
+        startBestScore.textContent = bestScore;
+        gameOverReason.textContent = reasonText;
+
+        if (isNewRecord && intScore > 0) {
+          newRecordBadge.classList.remove('hidden');
+        } else {
+          newRecordBadge.classList.add('hidden');
+        }
+
+        hud.classList.add('hidden');
+        touchControls.classList.add('hidden');
+        setTimeout(() => {
+          if (state === 'gameover') {
+            gameOverScreen.classList.remove('hidden');
+          }
+        }, 420);
+      }
+
+      function updateHUD() {
+        hudScore.textContent = Math.floor(score);
+        hudBest.textContent = Math.max(bestScore, Math.floor(score));
+        hudSpeed.textContent = Math.round(speed * 0.34);
+        nitroBar.style.width = `${Math.max(0, Math.min(100, player.nitro))}%`;
+        fuelBar.style.width = `${Math.max(0, Math.min(100, player.fuel))}%`;
+      }
+
+      // ============================================================
+      // 3. SPAWNING LOGIC
+      // ============================================================
+      function spawnEnemy() {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const cx = roadX + laneW * lane + laneW / 2;
+
+        // Avoid spawning on top of another enemy in the same lane
+        for (const e of enemies) {
+          if (Math.abs(e.x - cx) < laneW * 0.6 && e.y < 140) {
+            return;
+          }
+        }
+
+        const w = Math.max(36, Math.min(46, laneW * 0.56));
+        const h = w * (1.78 + Math.random() * 0.25);
+        const palette = ENEMY_PALETTES[Math.floor(Math.random() * ENEMY_PALETTES.length)];
+        enemies.push({
+          x: cx,
+          y: -h - 20,
+          w,
+          h,
+          speedOffset: 70 + Math.random() * 140,
+          palette
+        });
+      }
+
+      function spawnCollectible(type) {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const cx = roadX + laneW * lane + laneW / 2;
+        collectibles.push({
+          type, // 'coin' | 'fuel'
+          x: cx,
+          y: -40,
+          r: type === 'coin' ? 15 : 18,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      // ============================================================
+      // 4. UPDATE LOOP
+      // ============================================================
+      function update(dt) {
+        // Shake timer
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        // Particle update (even on game over)
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        if (state !== 'playing') {
+          // Gentle background cruise on menu
+          roadOffset = (roadOffset + 210 * dt) % 80;
+          for (const s of scenery) {
+            s.y += 210 * dt;
+            if (s.y > H + 120) s.y = -100;
+          }
+          sound.updateEngine(0, false, false);
+          return;
+        }
+
+        // Progressive difficulty
+        distance += speed * dt;
+        baseSpeed = Math.min(690, 330 + distance * 0.012);
+
+        // Nitro logic
+        const wantsNitro = keys.nitro && player.nitro > 4;
+        player.isNitro = wantsNitro;
+        if (player.isNitro) {
+          player.nitro = Math.max(0, player.nitro - 36 * dt);
+          shakeTime = 0.05;
+          shakeIntensity = 2.8;
+        } else {
+          player.nitro = Math.min(100, player.nitro + 9 * dt);
+        }
+
+        // Target speed
+        let targetSpeed = baseSpeed;
+        if (keys.up) targetSpeed += 120;
+        if (keys.down) targetSpeed -= 140;
+        if (player.isNitro) targetSpeed += 260;
+        targetSpeed = Math.max(160, Math.min(920, targetSpeed));
+        speed += (targetSpeed - speed) * Math.min(1, dt * 6);
+
+        // Score increases with speed/distance
+        score += (speed * 0.032) * dt;
+
+        // Fuel consumption
+        player.fuel -= (player.isNitro ? 5.2 : 3.2) * dt;
+        if (player.fuel <= 0) {
+          player.fuel = 0;
+          endGame("Yonilg'i tugab qoldi!");
+          return;
+        }
+
+        // Steering
+        const steerSpeed = 360 + (speed - 300) * 0.18;
+        let targetVx = 0;
+        if (keys.left) targetVx -= steerSpeed;
+        if (keys.right) targetVx += steerSpeed;
+        player.vx += (targetVx - player.vx) * Math.min(1, dt * 14);
+        player.x += player.vx * dt;
+        player.tilt = Math.max(-0.18, Math.min(0.18, player.vx / 1400));
+
+        // Keep inside road
+        const minX = roadX + player.w / 2 + 8;
+        const maxX = roadX + roadW - player.w / 2 - 8;
+        if (player.x < minX) {
+          player.x = minX;
+          player.vx = 0;
+        }
+        if (player.x > maxX) {
+          player.x = maxX;
+          player.vx = 0;
+        }
+
+        // Scroll road & scenery
+        roadOffset = (roadOffset + speed * dt) % 80;
+        for (const s of scenery) {
+          s.y += speed * dt;
+          if (s.y > H + 120) {
+            s.y = -100 - Math.random() * 40;
+            s.type = Math.random() < 0.35 ? 'lamp' : 'tree';
+            s.offset = 28 + Math.random() * 48;
+          }
+        }
+
+        // Speed lines during nitro / high speed
+        for (const sl of speedLines) {
+          sl.y += (speed * (player.isNitro ? 2.2 : 1.4)) * dt;
+          if (sl.y > H + sl.len) {
+            sl.y = -sl.len;
+            sl.x = Math.random() * W;
+          }
+        }
+
+        // Exhaust / Nitro flame particles
+        if (Math.random() < (player.isNitro ? 0.95 : 0.35)) {
+          const offsetX = (Math.random() < 0.5 ? -1 : 1) * (player.w * 0.22);
+          particles.push({
+            x: player.x + offsetX,
+            y: player.y + player.h + 2,
+            vx: (Math.random() - 0.5) * 40,
+            vy: speed * 0.45 + Math.random() * 80,
+            size: player.isNitro ? 5 + Math.random() * 5 : 2.5 + Math.random() * 2.5,
+            life: player.isNitro ? 0.24 : 0.16,
+            maxLife: 0.24,
+            color: player.isNitro ? (Math.random() < 0.5 ? '#38bdf8' : '#e0f2fe') : '#94a3b8'
+          });
+        }
+
+        // Spawning
+        spawnTimer -= dt;
+        const spawnInterval = Math.max(0.42, 1.28 - distance * 0.000045);
+        if (spawnTimer <= 0) {
+          spawnEnemy();
+          spawnTimer = spawnInterval + Math.random() * 0.28;
+        }
+
+        coinTimer -= dt;
+        if (coinTimer <= 0) {
+          spawnCollectible('coin');
+          coinTimer = 1.2 + Math.random() * 1.1;
+        }
+
+        fuelTimer -= dt;
+        if (fuelTimer <= 0) {
+          spawnCollectible('fuel');
+          fuelTimer = 7.5 + Math.random() * 4.5;
+        }
+
+        // Update enemies & collision check
+        const pLeft = player.x - player.w * 0.41;
+        const pRight = player.x + player.w * 0.41;
+        const pTop = player.y + 6;
+        const pBottom = player.y + player.h - 6;
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          e.y += (speed - e.speedOffset) * dt;
+          if (e.y > H + e.h + 40) {
+            enemies.splice(i, 1);
+            continue;
+          }
+
+          const eLeft = e.x - e.w * 0.42;
+          const eRight = e.x + e.w * 0.42;
+          const eTop = e.y + 6;
+          const eBottom = e.y + e.h - 6;
+
+          if (pRight > eLeft && pLeft < eRight && pBottom > eTop && pTop < eBottom) {
+            endGame("Boshqa mashina bilan to'qnashdingiz!");
+            return;
+          }
+        }
+
+        // Update collectibles
+        for (let i = collectibles.length - 1; i >= 0; i--) {
+          const c = collectibles[i];
+          c.y += speed * 0.85 * dt;
+          c.phase += dt * 5;
+          if (c.y > H + 50) {
+            collectibles.splice(i, 1);
+            continue;
+          }
+
+          const dx = player.x - c.x;
+          const dy = (player.y + player.h / 2) - c.y;
+          if (Math.hypot(dx, dy) < player.w * 0.62 + c.r) {
+            if (c.type === 'coin') {
+              score += 50;
+              player.nitro = Math.min(100, player.nitro + 10);
+              sound.playCoin();
+              for (let k = 0; k < 10; k++) {
+                const a = Math.random() * Math.PI * 2;
+                particles.push({
+                  x: c.x, y: c.y,
+                  vx: Math.cos(a) * (60 + Math.random() * 100),
+                  vy: Math.sin(a) * (60 + Math.random() * 100),
+                  size: 3 + Math.random() * 3,
+                  life: 0.35, maxLife: 0.35,
+                  color: '#fbbf24'
+                });
+              }
+            } else {
+              player.fuel = Math.min(100, player.fuel + 38);
+              score += 25;
+              sound.playFuel();
+              for (let k = 0; k < 12; k++) {
+                const a = Math.random() * Math.PI * 2;
+                particles.push({
+                  x: c.x, y: c.y,
+                  vx: Math.cos(a) * (60 + Math.random() * 100),
+                  vy: Math.sin(a) * (60 + Math.random() * 100),
+                  size: 3 + Math.random() * 3.5,
+                  life: 0.4, maxLife: 0.4,
+                  color: '#34d399'
+                });
+              }
+            }
+            collectibles.splice(i, 1);
+          }
+        }
+
+        // Update audio & HUD
+        sound.updateEngine(Math.min(1, (speed - 200) / 650), true, player.isNitro);
+        updateHUD();
+      }
+
+      // ============================================================
+      // 5. RENDERING
+      // ============================================================
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawCar(x, y, w, h, palette, isPlayer, tilt = 0) {
+        ctx.save();
+        ctx.translate(x, y + h / 2);
+        ctx.rotate(tilt);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        drawRoundedRect(-w / 2 + 4, -h / 2 + 6, w, h, 10);
+        ctx.fill();
+
+        // Headlight beams
+        if (isPlayer) {
+          const beamGrad = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 - 170);
+          beamGrad.addColorStop(0, player.isNitro ? 'rgba(125, 211, 252, 0.38)' : 'rgba(254, 249, 195, 0.32)');
+          beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.38, -h / 2);
+          ctx.lineTo(-w * 1.15, -h / 2 - 170);
+          ctx.lineTo(w * 1.15, -h / 2 - 170);
+          ctx.lineTo(w * 0.38, -h / 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Wheels
+        ctx.fillStyle = '#0f172a';
+        const ww = 6, wh = 16;
+        ctx.fillRect(-w / 2 - 2, -h * 0.32, ww, wh);
+        ctx.fillRect(w / 2 - 4, -h * 0.32, ww, wh);
+        ctx.fillRect(-w / 2 - 2, h * 0.14, ww, wh);
+        ctx.fillRect(w / 2 - 4, h * 0.14, ww, wh);
+
+        // Main body
+        ctx.fillStyle = palette.body;
+        drawRoundedRect(-w / 2, -h / 2, w, h, 10);
+        ctx.fill();
+
+        // Center racing stripe for player
+        if (isPlayer) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.fillRect(-3.5, -h / 2 + 2, 7, h - 4);
+        }
+
+        // Windshield & Cabin
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRect(-w * 0.37, -h * 0.24, w * 0.74, h * 0.5, 6);
+        ctx.fill();
+
+        // Roof
+        ctx.fillStyle = palette.roof;
+        drawRoundedRect(-w * 0.31, -h * 0.12, w * 0.62, h * 0.28, 5);
+        ctx.fill();
+
+        // Headlights
+        ctx.fillStyle = '#fef9c3';
+        ctx.shadowColor = '#fef08a';
+        ctx.shadowBlur = isPlayer ? 12 : 6;
+        ctx.fillRect(-w * 0.38, -h / 2 + 2, 8, 4);
+        ctx.fillRect(w * 0.38 - 8, -h / 2 + 2, 8, 4);
+
+        // Taillights
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(-w * 0.38, h / 2 - 5, 10, 4);
+        ctx.fillRect(w * 0.38 - 10, h / 2 - 5, 10, 4);
+
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.save();
+
+        // Screen shake
+        if (shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * shakeIntensity * 2;
+          const sy = (Math.random() - 0.5) * shakeIntensity * 2;
+          ctx.translate(sx, sy);
+        }
+
+        // Grass / Dark Night Shoulder
+        const grassGrad = ctx.createLinearGradient(0, 0, W, 0);
+        grassGrad.addColorStop(0, '#04120c');
+        grassGrad.addColorStop(0.5, '#061c14');
+        grassGrad.addColorStop(1, '#04120c');
+        ctx.fillStyle = grassGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Asphalt road
+        const roadGrad = ctx.createLinearGradient(roadX, 0, roadX + roadW, 0);
+        roadGrad.addColorStop(0, '#111827');
+        roadGrad.addColorStop(0.15, '#1e293b');
+        roadGrad.addColorStop(0.5, '#253145');
+        roadGrad.addColorStop(0.85, '#1e293b');
+        roadGrad.addColorStop(1, '#111827');
+        ctx.fillStyle = roadGrad;
+        ctx.fillRect(roadX, 0, roadW, H);
+
+        // Road side rumble strips (Red/White glow)
+        const stripH = 26;
+        for (let y = (roadOffset % (stripH * 2)) - stripH * 2; y < H + stripH; y += stripH) {
+          const isRed = Math.floor((y - roadOffset) / stripH) % 2 === 0;
+          ctx.fillStyle = isRed ? '#ef4444' : '#e2e8f0';
+          ctx.fillRect(roadX - 6, y, 6, stripH);
+          ctx.fillRect(roadX + roadW, y, 6, stripH);
+        }
+
+        // Lane dashed markings
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+        for (let i = 1; i < LANE_COUNT; i++) {
+          const lx = roadX + laneW * i - 2;
+          for (let y = roadOffset - 80; y < H + 80; y += 80) {
+            ctx.fillRect(lx, y, 4, 40);
+          }
+        }
+
+        // Roadside Scenery (Trees & Streetlights)
+        for (const s of scenery) {
+          const sx = s.side === 'left' ? roadX - s.offset : roadX + roadW + s.offset;
+          if (sx < -40 || sx > W + 40) continue;
+
+          if (s.type === 'lamp') {
+            // Streetlight glow
+            const glow = ctx.createRadialGradient(sx, s.y, 2, sx, s.y, 58);
+            glow.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
+            glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(sx, s.y, 58, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sx, s.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.beginPath();
+            ctx.arc(sx + 4, s.y + 5, s.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f5132';
+            ctx.beginPath();
+            ctx.arc(sx, s.y, s.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#198754';
+            ctx.beginPath();
+            ctx.arc(sx - 3, s.y - 3, s.size * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Collectibles
+        for (const c of collectibles) {
+          const pulse = 1 + Math.sin(c.phase) * 0.1;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(pulse, pulse);
+
+          if (c.type === 'coin') {
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(0, 0, c.r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#b45309';
+            ctx.font = 'bold 13px Orbitron, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('$', 0, 1);
+          } else {
+            ctx.shadowColor = '#34d399';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = '#10b981';
+            drawRoundedRect(-12, -14, 24, 28, 5);
+            ctx.fill();
+            ctx.fillStyle = '#d1fae5';
+            ctx.fillRect(-6, -18, 12, 5);
+            ctx.fillStyle = '#064e3b';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⛽', 0, 1);
+          }
+
+          ctx.shadowBlur = 0;
+          ctx.restore();
+        }
+
+        // Enemy Cars
+        for (const e of enemies) {
+          drawCar(e.x, e.y, e.w, e.h, e.palette, false, 0);
+        }
+
+        // Particles
+        for (const p of particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Player Car
+        drawCar(player.x, player.y, player.w, player.h, {
+          body: '#ef4444',
+          roof: '#991b1b',
+          accent: '#fecaca'
+        }, true, player.tilt);
+
+        // Speed lines overlay (stronger during nitro)
+        if (state === 'playing' && (player.isNitro || speed > 520)) {
+          ctx.strokeStyle = player.isNitro ? 'rgba(125, 211, 252, 0.5)' : 'rgba(255, 255, 255, 0.2)';
+          ctx.lineWidth = player.isNitro ? 2.5 : 1.5;
+          for (const sl of speedLines) {
+            ctx.beginPath();
+            ctx.moveTo(sl.x, sl.y);
+            ctx.lineTo(sl.x, sl.y + sl.len);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 6. MAIN LOOP & EVENT LISTENERS
+      // ============================================================
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Keyboard controls
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key) || e.code === 'Space') {
+          e.preventDefault();
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+        if (e.code === 'Space' || e.key === 'Shift') keys.nitro = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+        if (e.code === 'Space' || e.key === 'Shift') keys.nitro = false;
+      });
+
+      // Touch button helper
+      function bindTouchBtn(id, keyName) {
+        const el = document.getElementById(id);
+        const start = (e) => {
+          e.preventDefault();
+          keys[keyName] = true;
+          el.classList.add('active');
+        };
+        const end = (e) => {
+          e.preventDefault();
+          keys[keyName] = false;
+          el.classList.remove('active');
+        };
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchend', end, { passive: false });
+        el.addEventListener('touchcancel', end, { passive: false });
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', end);
+      }
+
+      bindTouchBtn('btnLeft', 'left');
+      bindTouchBtn('btnRight', 'right');
+      bindTouchBtn('btnBrake', 'down');
+      bindTouchBtn('btnNitro', 'nitro');
+
+      // UI Buttons
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+
+      muteBtn.addEventListener('click', () => {
+        sound.init();
+        const nextMuted = !sound.muted;
+        sound.setMuted(nextMuted);
+        soundOnIcon.classList.toggle('hidden', nextMuted);
+        soundOffIcon.classList.toggle('hidden', !nextMuted);
+      });
+
+      window.addEventListener('resize', resize);
+
+      // Start on load
+      window.onload = function () {
+        resize();
+        resetGame();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
